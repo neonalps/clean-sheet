@@ -301,9 +301,6 @@ export class GameComponent implements OnDestroy {
       this.isLoading.set(false);
     }
 
-    this.starChecked.set(this.accountGameInformationService.isStarred(this.game.id));
-    this.attendChecked.set(this.accountGameInformationService.isAttended(this.game.id));
-
     this.absentPlayers.set(game.absences ?? []);
     this.editGameAbsencesCurrentValue.set(this.absentPlayers().map(item => {
       return {
@@ -341,6 +338,14 @@ export class GameComponent implements OnDestroy {
         }
       })
     }
+
+    setTimeout(() => {
+      const game = this.game;
+      if (game) {
+        this.starChecked.set(this.accountGameInformationService.isStarred(game.id));
+        this.attendChecked.set(this.accountGameInformationService.isAttended(game.id));
+      }
+    }, 150);
   }
 
   onClubSelected(club: SmallClub): void {

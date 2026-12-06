@@ -116,6 +116,16 @@ export function ensureNotNullish<T>(value: T | undefined | null, errorMessage?: 
   return value;
 }
 
+export function isEmptyObject(value: object): boolean {
+    for (const prop in value) {
+        if (Object.hasOwn(value, prop)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 export function getAbsolutePercentageString(dividend: number, divisor: number): string {
     return `${getAbsolutePercentage(dividend, divisor)}%`;
 }

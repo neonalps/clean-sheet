@@ -10,7 +10,7 @@ import { OptionId, SelectOption } from '@src/app/component/select/option';
 import { TranslationService } from '@src/app/module/i18n/translation.service';
 import { MultiSelectComponent } from "@src/app/component/select-multi/select-multi.component";
 import { CompetitionService } from '@src/app/module/competition/service';
-import { ensureNotNullish, processTranslationPlaceholders } from '@src/app/util/common';
+import { ensureNotNullish, isEmptyObject, processTranslationPlaceholders } from '@src/app/util/common';
 import { ChipGroupComponent, ChipGroupInput } from "@src/app/component/chip-group/chip-group.component";
 import { OmitStrict } from '@src/app/util/types';
 import { SeasonService } from '@src/app/module/season/service';
@@ -298,9 +298,11 @@ export class ModalGameListFilterComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const consolidatedFilterItem = this.consolidateFilterItem(filterItem);
+
     this.currentFilterItems.update(items => {
       const copy = [...items];
-      copy[idxToUpdate] = filterItem as GameListFilterItem;
+      copy[idxToUpdate] = consolidatedFilterItem as GameListFilterItem;
       return copy;
     });
   }
@@ -336,6 +338,23 @@ export class ModalGameListFilterComponent implements OnInit, OnDestroy {
       id: crypto.randomUUID(),
       type: null,
     };
+  }
+
+  private consolidateFilterItem(filterItem: GenericFilterItem): GenericFilterItem {
+    const type = filterItem.type;
+
+    if ((type === GameListFilterType.AccountAttended || GameListFilterType.AccountStarred) 
+      && typeof filterItem.value === 'object'
+      && filterItem.value !== null
+      && isEmptyObject(filterItem.value)
+    ) {
+      return {
+        ...filterItem,
+        value: true,    // default to true
+      }
+    } else {
+      return filterItem;
+    }
   }
 
 }

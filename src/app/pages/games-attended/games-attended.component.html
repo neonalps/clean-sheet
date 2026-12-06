@@ -1,1 +1,13 @@
-<p>games-attended works!</p>
+<section class="px-3 pb-8">
+    <div class="flex align-items-center justify-content-between">
+        <div class="page-title mb-5 ml-1">{{ 'myGames.attended' | $t }}</div>
+    </div>
+    <div>
+        <div class="bg-color-dark-grey-darker p-2 rounded-lg transition-fade">
+            <div class="bold text-light text-lg">{{ 'section.record' | $t }}</div>
+            <div>
+                <app-game-record-summary [recordSummary]="recordSummary()" [showExtendedSummary]="true" />
+            </div>
+        </div>
+    </div>
+</section>
