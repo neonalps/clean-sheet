@@ -8,6 +8,7 @@ export type GamePlayedFilterOptions = {
   competitionId?: string;
   opponentId?: string;
   seasonId?: string;
+  managerPeriodId?: string;
   gamesPlayed?: string;
   minutesPlayed?: string;
   goalsScored?: string;

@@ -57,7 +57,7 @@ export class ManagerPeriodComponent implements OnInit {
 
   itemClicked(tendency: Nullish<Tendency>) {
     const filterPayload: GamePlayedFilterOptions = {
-      onlyManager: true,
+      managerPeriodId: `${this.period().id}`,
     }
 
     if (isDefined(tendency)) {
