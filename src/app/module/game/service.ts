@@ -66,4 +66,5 @@ export class GameService {
   unattend(gameId: GameId): Observable<void> {
     return this.http.delete<void>(`${environment.apiBaseUrl}/v1/games/${gameId}/attend`, {});
   }
+  
 }

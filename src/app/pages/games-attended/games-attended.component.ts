@@ -43,11 +43,12 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
     
-    this.gameRecordService.getRecordSummary().pipe(
+    this.gameRecordService.getGameRecord({
+      hasAccountAttended: true,
+    }).pipe(
       takeUntil(this.destroy$),
     ).subscribe({
       next: summary => {
-        console.log('got summary', summary);
         this.recordSummary.set(summary);
         this.isLoading.set(false);
       },
