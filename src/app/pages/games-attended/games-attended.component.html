@@ -1,12 +1,43 @@
+@let isFilteringValue = isFiltering();
 <section class="px-3 pb-8">
     <div class="flex align-items-center justify-content-between">
         <div class="page-title mb-5 ml-1">{{ 'myGames.attended' | $t }}</div>
     </div>
     <div>
-        <div class="bg-color-dark-grey-darker p-2 rounded-lg transition-fade">
+        <div class="bg-color-dark-grey-darker p-2 mb-8 rounded-lg">
             <div class="bold text-light text-lg">{{ 'section.record' | $t }}</div>
             <div>
                 <app-game-record-summary [recordSummary]="recordSummary()" [showExtendedSummary]="true" />
+            </div>
+        </div>
+        <div class="bg-color-dark-grey-darker p-2 rounded-lg">
+            <div class="flex justify-content-between">
+                <div class="bold text-light text-lg">{{ 'section.games' | $t }}</div>
+                <div>
+                    <div class="flex align-items-center">
+                        <div class="mr-3">
+                            <app-select [optionsSource]="getSortOrderOptions()" [selectedOption]="defaultSortOrder$" [showSelectedTick]="false" (onSelected)="onSortOrderChanged($event)" />
+                        </div>
+                        <div class="flex align-items-center justify-content-center pointer" (click)="showFilterModal()">
+                            <app-filter-button [filterActive]="isFilteringValue" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @if (isFilteringValue) {
+                <div class="bg-color-sky-700 mt-4 p-2 text-light-grey rounded-md flex text-sm justify-content-between align-items-center">
+                    <div>{{ currentlyShowingText() }}</div>
+                    <div>
+                        <span class="pointer hover:text-light transition-colors" (click)="resetFilters()">{{ 'list.resetFilters' | $t }}</span>
+                    </div>
+                </div>
+            }
+            <div>
+                <div appScrollNearEnd (nearEnd)="onNearEndScroll()">
+                    @for (game of visibleGames(); track game.id) {
+                        <app-game-overview [game]="game" [showYear]="true" (click)="triggerNavigateToGame(game)" />
+                    }
+                </div>
             </div>
         </div>
     </div>

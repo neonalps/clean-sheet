@@ -126,6 +126,7 @@ export class CountryFlagService {
         ['lu', '🇱🇺'],
         ['lv', '🇱🇻'],
         ['ly', '🇱🇾'],
+        ['ma', '🇲🇦'],
         ['mc', '🇲🇨'],
         ['md', '🇲🇩'],
         ['me', '🇲🇪'],

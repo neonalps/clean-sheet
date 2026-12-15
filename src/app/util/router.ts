@@ -1,5 +1,5 @@
 import { Router } from "@angular/router";
-import { DetailedGame } from "@src/app/model/game";
+import { BasicGame } from "@src/app/model/game";
 import { GameId, PersonId, SeasonId, VenueId } from "./domain-types";
 import { normalizeForSearch } from "./common";
 import { SmallCompetition } from "@src/app/model/competition";
@@ -35,7 +35,7 @@ export function navigateToCompetition(router: Router, competition: SmallCompetit
     router.navigate(["/competition", createUrlSlug(competition.id, competition.name)]);
 }
 
-export function navigateToGame(router: Router, game: DetailedGame): void {
+export function navigateToGame(router: Router, game: BasicGame): void {
     router.navigate(["/game", createUrlSlug(game.id, getGameUrlSlug(game))], { state: { game } } );
 }
 
@@ -113,7 +113,7 @@ export function createUrlSlug(id: number, name: string): string {
         .join("-");
 }
 
-function getGameUrlSlug(game: DetailedGame): string {
+function getGameUrlSlug(game: BasicGame): string {
     return [
         getPaddedDateString(new Date(game.kickoff)),
         `Sturm Graz`,
