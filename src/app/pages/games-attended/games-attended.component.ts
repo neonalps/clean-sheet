@@ -1,9 +1,9 @@
-import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { I18nPipe } from '@src/app/module/i18n/i18n.pipe';
 import { GameRecordSummaryComponent } from '@src/app/component/game-record-summary/game-record-summary.component';
-import { BasicGame, RecordSummary, Tendency } from '@src/app/model/game';
+import { BasicGame, GameStatus, RecordSummary, Tendency } from '@src/app/model/game';
 import { GameRecordService } from '@src/app/module/game-record/service';
-import { BehaviorSubject, filter, map, Observable, of, Subject, takeUntil } from 'rxjs';
+import { BehaviorSubject, filter, map, Observable, of, Subject, take, takeUntil } from 'rxjs';
 import { ScrollNearEndDirective } from '@src/app/directive/scroll-near-end/scroll-near-end.directive';
 import { GameOverviewComponent } from '@src/app/component/game-overview/game-overview.component';
 import { Router } from '@angular/router';
@@ -15,12 +15,13 @@ import { SortOrder } from '@src/app/model/pagination';
 import { TranslationService } from '@src/app/module/i18n/translation.service';
 import { GameListFilterItem } from '@src/app/module/filter/service';
 import { ModalService } from '@src/app/module/modal/service';
-import { getGameListFilterTypeOptions } from '@src/app/module/filter/game-list-filter';
+import { convertGameFiltersToGamesRequestParams, getGameListFilterTypeOptions, hasNonEmptyFilters } from '@src/app/module/filter/game-list-filter';
 import { ensureNotNullish, isDefined } from '@src/app/util/common';
 import { FilterGameListPayload } from '@src/app/component/modal-game-list-filter/modal-game-list-filter.component';
 import { LocalStorageStorageProvider } from '@src/app/module/storage/local-storage';
 import { Nullish } from '@src/app/util/types';
 import { GamePlayedFilterOptions } from '@src/app/model/game-played';
+import { GameService, GetGamesRequest } from '@src/app/module/game/service';
 
 @Component({
   selector: 'app-games-attended',
@@ -31,6 +32,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
   private static readonly STORAGE_KEY_GAMES_ATTENDED_FILTER = 'filterGamesAttended';
 
+  private readonly gameService = inject(GameService);
   private readonly gameRecordService = inject(GameRecordService);
   private readonly localStorageService = inject(LocalStorageStorageProvider);
   private readonly modalService = inject(ModalService);
@@ -44,10 +46,10 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
   readonly currentlyShowingText = signal('');
   readonly gameListFilters = signal<GameListFilterItem[]>([]);
+  readonly games = signal<BasicGame[]>([]);
   readonly isGameRecordLoading = signal(false);
   readonly isGameListLoading = signal(false);
   readonly latestGamesFirst = signal(true);
-  readonly visibleGames = signal<BasicGame[]>([]);
   readonly recordSummary = signal<RecordSummary>({
     win: 0,
     draw: 0,
@@ -55,19 +57,24 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     gameCount: 0,
     avgPointsFixed: '0',
   });
-
   readonly isLoading = computed(() => this.isGameRecordLoading() || this.isGameListLoading());
   readonly isFiltering = computed(() => {
     return !this.isLoading() && this.gameListFilters().length > 0;
   });
-
+  
+  private readonly hasLoadedAtLeastOnce = signal(false);
   private readonly isCurrentlyLoadingMore = signal(false);
   private readonly isLoadingMoreAvailable = signal(false);
+  private readonly nextPageKey = signal<Nullish<string>>(null);
+  private readonly hasNextPage = signal(true);
+  private readonly pageSize = signal(30);
+  private readonly sortOrder = computed<SortOrder>(() => this.latestGamesFirst() ? SortOrder.Descending : SortOrder.Ascending);
 
   private readonly destroy$ = new Subject<void>();
 
   ngOnInit(): void {
     this.loadGameRecordData();
+    this.loadGameList();
   }
 
   ngOnDestroy(): void {
@@ -97,15 +104,28 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
   }
 
   onSortOrderChanged(selectedOption: SelectOption): void {
-    console.log('sort order is now', selectedOption.id);
     this.latestGamesFirst.set(selectedOption.id === SortOrder.Descending);
+
+    if (this.hasLoadedAtLeastOnce()) {
+      this.resetPagination();
+      this.loadGameRecordData();
+      this.loadGameList();
+    }
   }
 
   resetFilters(): void {
     this.gameListFilters.set([]);
     this.localStorageService.remove(GamesAttendedComponent.STORAGE_KEY_GAMES_ATTENDED_FILTER);
     
-    // TODO load data
+    this.resetPagination();
+    this.loadGameRecordData();
+    this.loadGameList();
+  }
+
+  resetPagination(): void {
+    this.nextPageKey.set(null);
+    this.hasNextPage.set(true);
+    this.games.set([]);
   }
 
   setAndApplyGameFilters(filters: GameListFilterItem[]) {
@@ -116,13 +136,15 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.hasNonEmptyFilters(updatedFilters)) {
+    if (hasNonEmptyFilters(updatedFilters)) {
       this.gameListFilters.set(updatedFilters);
       this.localStorageService.set(GamesAttendedComponent.STORAGE_KEY_GAMES_ATTENDED_FILTER, updatedFilters);
       this.currentlyShowingText.set(this.translationService.translate('list.currentlyActiveFilters', { plural: updatedFilters.length }));
     }
 
-    // TODO load data
+    this.resetPagination();
+    this.loadGameRecordData();
+    this.loadGameList();
   }
 
   showFilterModal() {
@@ -162,10 +184,6 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     navigateToGame(this.router, game);
   }
 
-  private hasNonEmptyFilters(filters: GameListFilterItem[]): boolean {
-    return filters.some(item => item.type !== null);
-  }
-
   private loadGameRecordData() {
     if (this.isGameRecordLoading()) {
       console.warn(`Game record is already loading`);
@@ -175,9 +193,11 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     this.isGameRecordLoading.set(true);
     
     this.gameRecordService.getGameRecord({
+      ...this.gameListFilters(),
+      status: GameStatus.Finished,
       hasAccountAttended: true,
     }).pipe(
-      takeUntil(this.destroy$),
+      take(1),
     ).subscribe({
       next: summary => {
         this.recordSummary.set(summary);
@@ -188,6 +208,45 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
         this.isGameRecordLoading.set(false);
       }
     });
+  }
+
+  private loadGameList() {
+    if (this.isGameListLoading()) {
+      console.warn(`Game list is already loading`);
+      return;
+    }
+
+    this.isGameListLoading.set(true);
+
+    const currentNextPageKey = this.nextPageKey();
+    const nextPageRequestParams = isDefined(currentNextPageKey) ? { nextPageKey: currentNextPageKey } : { 
+      limit: this.pageSize(), 
+      order: this.sortOrder(), 
+      status: GameStatus.Finished,
+      hasAccountAttended: true,
+    };
+
+    const getGameTableRequest: GetGamesRequest = {
+      ...convertGameFiltersToGamesRequestParams(this.gameListFilters()),
+      ...nextPageRequestParams,
+    };
+
+    this.gameService.getPaginated(getGameTableRequest)
+      .pipe(
+        take(1),
+      ).subscribe({
+        next: response => {
+          this.games.update(current => this.sortOrder() === SortOrder.Ascending ? [...response.items, ...current] : [...current, ...response.items]);
+          this.hasLoadedAtLeastOnce.set(true);
+          this.nextPageKey.set(response.nextPageKey);
+          this.hasNextPage.set(isDefined(response.nextPageKey) )
+          this.isGameListLoading.set(false);
+        },
+        error: err => {
+          console.error(err);
+          this.isGameListLoading.set(false);
+        },
+      });
   }
 
 }

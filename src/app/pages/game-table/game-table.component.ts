@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { Component, computed, inject, OnDestroy, OnInit, signal } from "@angular/core";
-import { BasicGame, GameStatus, ScoreTuple, Tendency, UserBasicGame } from "@src/app/model/game";
+import { BasicGame, GameStatus, ScoreTuple, UserBasicGame } from "@src/app/model/game";
 import { SortOrder } from "@src/app/model/pagination";
 import { GameService, GetGamesRequest } from "@src/app/module/game/service";
 import { Nullish } from "@src/app/util/types";
@@ -15,10 +15,10 @@ import { I18nPipe } from "@src/app/module/i18n/i18n.pipe";
 import { FilterButtonComponent } from "@src/app/component/filter-button/filter-button.component";
 import { ModalService } from "@src/app/module/modal/service";
 import { FilterGameListPayload } from "@src/app/component/modal-game-list-filter/modal-game-list-filter.component";
-import { GameListFilterItem, GameListFilterType } from "@src/app/module/filter/service";
+import { GameListFilterItem } from "@src/app/module/filter/service";
 import { LocalStorageStorageProvider } from "@src/app/module/storage/local-storage";
 import { TranslationService } from "@src/app/module/i18n/translation.service";
-import { getGameListFilterTypeOptions } from "@src/app/module/filter/game-list-filter";
+import { convertGameFiltersToGamesRequestParams, getGameListFilterTypeOptions, hasNonEmptyFilters } from "@src/app/module/filter/game-list-filter";
 
 @Component({
   selector: 'app-game-table',
@@ -96,7 +96,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.hasNonEmptyFilters(updatedFilters)) {
+    if (hasNonEmptyFilters(updatedFilters)) {
       this.gameListFilters.set(updatedFilters);
       this.localStorageService.set(GameTableComponent.STORAGE_KEY_GAME_TABLE_FILTER, updatedFilters);
       this.currentlyShowingText.set(this.translationService.translate('list.currentlyActiveFilters', { plural: updatedFilters.length }));
@@ -173,7 +173,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
      };
 
     const getGameTableRequest: GetGamesRequest = {
-      ...this.convertGameFiltersToRequestParams(),
+      ...convertGameFiltersToGamesRequestParams(this.gameListFilters()),
       ...nextPageRequestParams,
     };
 
@@ -192,48 +192,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
           console.error(err);
           this.isLoading.set(false);
         },
-      })
-  }
-
-  private convertGameFiltersToRequestParams(): Partial<GetGamesRequest> {
-    const requestPartial: Partial<GetGamesRequest> = {};
-
-    const currentFilters = this.gameListFilters();
-
-    for (const filter of currentFilters) {
-      const filterType = filter.type;
-
-      switch (filterType) {
-        case GameListFilterType.HomeGame:
-          requestPartial.isHomeGame = true;
-          break;
-        case GameListFilterType.AwayGame:
-          requestPartial.isHomeGame = false;
-          break;
-        case GameListFilterType.Competition:
-          requestPartial.competitionId = (ensureNotNullish(filter.value) as string[]).join(',');
-          break;
-        case GameListFilterType.Season:
-          requestPartial.seasonId = (ensureNotNullish(filter.value) as string[]).join(',');
-          break;
-        case GameListFilterType.Tendency:
-          requestPartial.tendency = (ensureNotNullish(filter.value) as string[]).join(',');
-          break;
-        case GameListFilterType.AccountAttended:
-          requestPartial.hasAccountAttended = ensureNotNullish(filter.value) as boolean;
-          break;
-        case GameListFilterType.AccountStarred:
-          requestPartial.hasAccountStarred = ensureNotNullish(filter.value) as boolean;
-          break;
-        // TODO add others and assertUnreachable
-      }
-    }
-
-    return requestPartial;
-  }
-
-  private hasNonEmptyFilters(filters: GameListFilterItem[]): boolean {
-    return filters.some(item => item.type !== null);
+      });
   }
 
 }

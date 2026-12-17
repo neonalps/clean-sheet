@@ -1,6 +1,8 @@
 import { SelectOption } from "@src/app/component/select/option";
-import { GameListFilterType } from "./service";
+import { GameListFilterItem, GameListFilterType } from "./service";
 import { TranslationService } from "@src/app/module/i18n/translation.service";
+import { GetGamesRequest } from "../game/service";
+import { ensureNotNullish } from "@src/app/util/common";
 
 export function getGameListFilterTypeOptions(translationService: TranslationService): SelectOption[] {
   return [
@@ -29,4 +31,43 @@ export function getPlayerStatsFilterTypeOptions(translationService: TranslationS
     { id: GameListFilterType.DomesticGame, name: translationService.translate(`filter.domesticGame`) },
     { id: GameListFilterType.InternationalGame, name: translationService.translate(`filter.internationalGame`) },
   ]
+}
+
+export function convertGameFiltersToGamesRequestParams(filters: GameListFilterItem[]): Partial<GetGamesRequest> {
+  const requestPartial: Partial<GetGamesRequest> = {};
+
+  for (const filter of filters) {
+    const filterType = filter.type;
+
+    switch (filterType) {
+      case GameListFilterType.HomeGame:
+        requestPartial.isHomeGame = true;
+        break;
+      case GameListFilterType.AwayGame:
+        requestPartial.isHomeGame = false;
+        break;
+      case GameListFilterType.Competition:
+        requestPartial.competitionId = (ensureNotNullish(filter.value) as string[]).join(',');
+        break;
+      case GameListFilterType.Season:
+        requestPartial.seasonId = (ensureNotNullish(filter.value) as string[]).join(',');
+        break;
+      case GameListFilterType.Tendency:
+        requestPartial.tendency = (ensureNotNullish(filter.value) as string[]).join(',');
+        break;
+      case GameListFilterType.AccountAttended:
+        requestPartial.hasAccountAttended = ensureNotNullish(filter.value) as boolean;
+        break;
+      case GameListFilterType.AccountStarred:
+        requestPartial.hasAccountStarred = ensureNotNullish(filter.value) as boolean;
+        break;
+      // TODO add others and assertUnreachable
+    }
+  }
+
+  return requestPartial;
+}
+
+export function hasNonEmptyFilters(filters: GameListFilterItem[]): boolean {
+  return filters.some(item => item.type !== null);
 }
