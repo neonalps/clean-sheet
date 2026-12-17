@@ -96,7 +96,11 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
   }
 
   onNearEndScroll(): void {
-
+    if (this.isLoadingMoreAvailable() && !this.isCurrentlyLoadingMore()) {
+      this.isCurrentlyLoadingMore.set(true);
+      this.loadGameList();
+      this.isCurrentlyLoadingMore.set(false);
+    }
   }
 
   onLatestGamesFirstChanged(newValue: boolean): void {
@@ -218,9 +222,10 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
     this.isGameListLoading.set(true);
 
+    const pageSize = this.pageSize();
     const currentNextPageKey = this.nextPageKey();
     const nextPageRequestParams = isDefined(currentNextPageKey) ? { nextPageKey: currentNextPageKey } : { 
-      limit: this.pageSize(), 
+      limit: pageSize, 
       order: this.sortOrder(), 
       status: GameStatus.Finished,
       hasAccountAttended: true,
@@ -236,10 +241,11 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
         take(1),
       ).subscribe({
         next: response => {
-          this.games.update(current => this.sortOrder() === SortOrder.Ascending ? [...response.items, ...current] : [...current, ...response.items]);
+          this.games.update(current => [...current, ...response.items]);
           this.hasLoadedAtLeastOnce.set(true);
           this.nextPageKey.set(response.nextPageKey);
-          this.hasNextPage.set(isDefined(response.nextPageKey) )
+          this.hasNextPage.set(isDefined(response.nextPageKey));
+          this.isLoadingMoreAvailable.set(response.items.length >= pageSize);
           this.isGameListLoading.set(false);
         },
         error: err => {
