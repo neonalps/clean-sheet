@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { Component, computed, inject, OnDestroy, OnInit, signal } from "@angular/core";
-import { BasicGame, GameStatus, ScoreTuple, UserBasicGame } from "@src/app/model/game";
+import { BasicGame, GameStatus, ScoreTuple, Tendency, UserBasicGame } from "@src/app/model/game";
 import { SortOrder } from "@src/app/model/pagination";
 import { GameService, GetGamesRequest } from "@src/app/module/game/service";
 import { Nullish } from "@src/app/util/types";
@@ -40,7 +40,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
   readonly isFiltering = computed(() => {
     return !this.isLoading() && this.gameListFilters().length > 0;
   });
-  readonly currentlyShowingText = signal('filtering');
+  readonly currentlyShowingText = signal('');
 
   private readonly games = signal<UserBasicGame[]>([]);
   readonly visibleGames = computed(() => {

@@ -29,4 +29,6 @@ export type GamePlayedFilterOptions = {
   psoPenaltiesScored?: string;
   psoPenaltiesFaced?: string;
   psoPenaltiesSaved?: string;
+  hasAccountAttended?: boolean;
+  hasAccountStarred?: boolean;
 }

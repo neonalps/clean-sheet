@@ -6,7 +6,7 @@ import { I18nPipe } from '@src/app/module/i18n/i18n.pipe';
 import { groupBy } from '@src/app/util/array';
 import { Subject, takeUntil } from 'rxjs';
 import { UiIconComponent } from "@src/app/component/ui-icon/icon.component";
-import { BasicGame, GameStatus, ScoreTuple, UiPerson } from '@src/app/model/game';
+import { BasicGame, GameStatus, ScoreTuple, UiPerson, UserBasicGame } from '@src/app/model/game';
 import { getGameResult } from '@src/app/module/game/util';
 import { PersonId } from '@src/app/util/domain-types';
 import { GamePlayedFilterOptions } from '@src/app/model/game-played';
@@ -20,12 +20,17 @@ import { UiIconDescriptor } from '@src/app/model/icon';
 import { getRandomNumberBetween } from '@src/app/util/random';
 import { EmptyStateComponent } from '@src/app/component/empty-state/empty-state.component';
 import { FieldWithBallComponent } from '@src/app/icon/field-with-ball/field-with-ball.component';
-import { COLOR_DARK_GREY_LIGHTER } from '@src/styles/constants';
+import { Nullish } from '@src/app/util/types';
+import { TranslationService } from '@src/app/module/i18n/translation.service';
+import { PaginatedResponse } from '@src/app/model/pagination';
+import { GameService } from '@src/app/module/game/service';
 
 export type StatsModalPayload = {
-  person: UiPerson;
+  person: Nullish<UiPerson>;
   filterOptions?: GamePlayedFilterOptions;
   showLoadingSkeleton?: boolean;
+  hidePerson?: boolean;
+  titleI18nKey?: string;
 };
 
 type SeasonGamesPlayed = {
@@ -55,9 +60,11 @@ export class StatsModalComponent implements OnInit, OnDestroy {
   private readonly modalPayload = signal<StatsModalPayload | null>(null);
   private readonly nextPageKey = signal<string | null>(null);
 
+  private readonly gameService = inject(GameService);
   private readonly gamesPlayedService = inject(GamesPlayedService);
   private readonly modalService = inject(ModalService);
   private readonly scoreFormatter = inject(ScoreFormatter);
+  private readonly translationService = inject(TranslationService);
 
   private readonly destroy$ = new Subject<void>();
 
@@ -65,11 +72,21 @@ export class StatsModalComponent implements OnInit, OnDestroy {
     this.modalService.statsModalPayload$
       .pipe(takeUntil(this.destroy$))
       .subscribe(payload => {
-        this.modalTitle.set(getPersonName(payload.person));
-        this.modalIcon.set(payload.person.avatar ? { type: 'person', content: payload.person.avatar } : null);
-        this.loadGamesPlayed(payload.person.personId, payload.filterOptions);
+        const hasPerson = isDefined(payload.person);
+
+        if (hasPerson) {
+          const person = ensureNotNullish(payload.person);
+          this.modalTitle.set(getPersonName(person));
+          this.modalIcon.set(person.avatar ? { type: 'person', content: person.avatar } : null);
+          this.loadGamesStats(person.personId, payload.filterOptions);
+        } else {
+          this.modalTitle.set(this.translationService.translate(ensureNotNullish(payload.titleI18nKey, "if no person is passed, an i18n key must be passed for the modal title")));
+          this.modalIcon.set(null);
+          this.loadGamesStats(null, payload.filterOptions);
+        }
+
         this.showLoadingSkeleton.set(payload.showLoadingSkeleton ?? false);
-        this.showSubstituteGames.set(payload.filterOptions?.minutesPlayed === '+0');
+        this.showSubstituteGames.set(!payload.person && payload.filterOptions?.minutesPlayed === '+0');
         this.modalPayload.set(payload);
       });
   }
@@ -90,40 +107,36 @@ export class StatsModalComponent implements OnInit, OnDestroy {
       delete requestPayload?.minutesPlayed;
     }
 
-    const personId = currentPayload.person.personId;
+    const personId = ensureNotNullish(currentPayload.person).personId;
     this.groupedGamesPlayed.set([]);
-    this.loadGamesPlayed(personId, requestPayload);
+    this.loadGamesStats(personId, requestPayload);
   }
 
-  private loadGamesPlayed(personId: PersonId, filterOptions?: GamePlayedFilterOptions) {
+  private loadGamesStats(personId: Nullish<PersonId>, filterOptions?: GamePlayedFilterOptions) {
     this.isLoading.set(true);
-    this.gamesPlayedService.getForPlayer(personId, filterOptions).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (value) => {
-        const groupedResponse = groupBy(value.items, item => item.game.season.name);
-        
-        for (const seasonName of groupedResponse.keys()) {
-          const existing = this.groupedGamesPlayed().find(item => item.seasonName === seasonName);
-          if (existing) {
-            existing.gamesPlayed.push(...(groupedResponse.get(seasonName) || []));
-          } else {
-            this.groupedGamesPlayed.update(current => {
-                return [...current, {
-                seasonName: seasonName,
-                gamesPlayed: groupedResponse.get(seasonName) || [],
-              }]
-            });
-          }
+    
+    if (isDefined(personId)) {
+      // load games played stats for a player
+      this.gamesPlayedService.getForPlayer(personId, filterOptions).pipe(takeUntil(this.destroy$)).subscribe({
+        next: (value) => {
+          this.onPlayerStatsDataReceived(value);
+        },
+        error: (error) => {
+          console.error(error);
         }
-
-        this.showLoadingSkeleton.set(false);
-        this.isLoading.set(false);
-        this.nextPageKey.set(value.nextPageKey ?? null);
-        this.isMoreAvailable.set(isDefined(value.nextPageKey));
-      },
-      error: (error) => {
-        console.error(error);
-      }
-    });
+      });
+    } else {
+      // load games attended/starred
+      this.gameService.getPaginated(filterOptions).pipe(takeUntil(this.destroy$)).subscribe({
+        next: (value) => {
+          this.onAccountStatsDataReceived(value);
+        },
+        error: (error) => {
+          console.error(error);
+        }
+      })
+    }
+    
   }
 
   getResult(score: ScoreTuple | null): string {
@@ -195,7 +208,41 @@ export class StatsModalComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.loadGamesPlayed(payload.person.personId, { nextPageKey: next });
+    const hasPerson = isDefined(payload.person);
+    this.loadGamesStats(hasPerson ? (payload.person as UiPerson).personId : null, { nextPageKey: next });
+  }
+
+  private onPlayerStatsDataReceived(incoming: PaginatedResponse<GetPlayerGamesPlayedResponse>) {
+    const groupedResponse = groupBy(incoming.items, item => item.game.season.name);
+          
+    for (const seasonName of groupedResponse.keys()) {
+      const existing = this.groupedGamesPlayed().find(item => item.seasonName === seasonName);
+      if (existing) {
+        existing.gamesPlayed.push(...(groupedResponse.get(seasonName) || []));
+      } else {
+        this.groupedGamesPlayed.update(current => {
+            return [...current, {
+              seasonName: seasonName,
+              gamesPlayed: groupedResponse.get(seasonName) || [],
+            }];
+        });
+      }
+    }
+
+    this.showLoadingSkeleton.set(false);
+    this.isLoading.set(false);
+    this.nextPageKey.set(incoming.nextPageKey ?? null);
+    this.isMoreAvailable.set(isDefined(incoming.nextPageKey));
+  }
+
+  private onAccountStatsDataReceived(incoming: PaginatedResponse<UserBasicGame>) {
+    // we simply modify the response so it works the same as for player stats
+    const transformedItems = incoming.items.map(item => ({ game: item }));
+
+    this.onPlayerStatsDataReceived({
+      items: transformedItems,
+      nextPageKey: incoming.nextPageKey,
+    });
   }
 
 }

@@ -7,7 +7,7 @@
         <div class="bg-color-dark-grey-darker p-2 mb-8 rounded-lg">
             <div class="bold text-light text-lg">{{ 'section.record' | $t }}</div>
             <div>
-                <app-game-record-summary [recordSummary]="recordSummary()" [showExtendedSummary]="true" />
+                <app-game-record-summary [recordSummary]="recordSummary()" [showExtendedSummary]="true" (tendencySelected)="showStatsModal($event)" />
             </div>
         </div>
         <div class="bg-color-dark-grey-darker p-2 rounded-lg">

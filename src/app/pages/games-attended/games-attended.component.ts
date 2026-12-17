@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { I18nPipe } from '@src/app/module/i18n/i18n.pipe';
 import { GameRecordSummaryComponent } from '@src/app/component/game-record-summary/game-record-summary.component';
-import { BasicGame, RecordSummary } from '@src/app/model/game';
+import { BasicGame, RecordSummary, Tendency } from '@src/app/model/game';
 import { GameRecordService } from '@src/app/module/game-record/service';
 import { BehaviorSubject, filter, map, Observable, of, Subject, takeUntil } from 'rxjs';
 import { ScrollNearEndDirective } from '@src/app/directive/scroll-near-end/scroll-near-end.directive';
@@ -16,9 +16,11 @@ import { TranslationService } from '@src/app/module/i18n/translation.service';
 import { GameListFilterItem } from '@src/app/module/filter/service';
 import { ModalService } from '@src/app/module/modal/service';
 import { getGameListFilterTypeOptions } from '@src/app/module/filter/game-list-filter';
-import { ensureNotNullish } from '@src/app/util/common';
+import { ensureNotNullish, isDefined } from '@src/app/util/common';
 import { FilterGameListPayload } from '@src/app/component/modal-game-list-filter/modal-game-list-filter.component';
 import { LocalStorageStorageProvider } from '@src/app/module/storage/local-storage';
+import { Nullish } from '@src/app/util/types';
+import { GamePlayedFilterOptions } from '@src/app/model/game-played';
 
 @Component({
   selector: 'app-games-attended',
@@ -135,6 +137,25 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     ).subscribe(value => {
       this.setAndApplyGameFilters([...value.gameListFilterItems]);
     });
+  }
+
+  showStatsModal(tendency: Nullish<Tendency>): void {
+    const filterOptions: GamePlayedFilterOptions = {
+      hasAccountAttended: true,
+    }
+
+    if (isDefined(tendency)) {
+      filterOptions.tendency = tendency;
+    }
+
+    this.modalService.showStatsModal({
+      person: null,
+      filterOptions,
+      showLoadingSkeleton: true,
+      titleI18nKey: 'myGames.attended',
+    }).pipe(
+      takeUntil(this.destroy$),
+    ).subscribe();
   }
 
   triggerNavigateToGame(game: BasicGame): void {
