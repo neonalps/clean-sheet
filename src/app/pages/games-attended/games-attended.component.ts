@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { I18nPipe } from '@src/app/module/i18n/i18n.pipe';
 import { GameRecordSummaryComponent } from '@src/app/component/game-record-summary/game-record-summary.component';
 import { BasicGame, GameStatus, RecordSummary, Tendency } from '@src/app/model/game';
@@ -7,13 +7,13 @@ import { BehaviorSubject, filter, map, Observable, of, Subject, take, takeUntil 
 import { ScrollNearEndDirective } from '@src/app/directive/scroll-near-end/scroll-near-end.directive';
 import { GameOverviewComponent } from '@src/app/component/game-overview/game-overview.component';
 import { Router } from '@angular/router';
-import { navigateToGame } from '@src/app/util/router';
+import { navigateToGameWithoutDetails } from '@src/app/util/router';
 import { FilterButtonComponent } from '@src/app/component/filter-button/filter-button.component';
 import { SelectComponent } from '@src/app/component/select/select.component';
 import { SelectOption } from '@src/app/component/select/option';
 import { SortOrder } from '@src/app/model/pagination';
 import { TranslationService } from '@src/app/module/i18n/translation.service';
-import { GameListFilterItem } from '@src/app/module/filter/service';
+import { GameListFilterItem, GameListFilterType } from '@src/app/module/filter/service';
 import { ModalService } from '@src/app/module/modal/service';
 import { convertGameFiltersToGamesRequestParams, getGameListFilterTypeOptions, hasNonEmptyFilters } from '@src/app/module/filter/game-list-filter';
 import { ensureNotNullish, isDefined } from '@src/app/util/common';
@@ -22,6 +22,8 @@ import { LocalStorageStorageProvider } from '@src/app/module/storage/local-stora
 import { Nullish } from '@src/app/util/types';
 import { GamePlayedFilterOptions } from '@src/app/model/game-played';
 import { GameService, GetGamesRequest } from '@src/app/module/game/service';
+import { CompetitionService } from '@src/app/module/competition/service';
+import { BasicCompetition } from '@src/app/model/competition';
 
 @Component({
   selector: 'app-games-attended',
@@ -32,6 +34,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
   private static readonly STORAGE_KEY_GAMES_ATTENDED_FILTER = 'filterGamesAttended';
 
+  private readonly competitionService = inject(CompetitionService);
   private readonly gameService = inject(GameService);
   private readonly gameRecordService = inject(GameRecordService);
   private readonly localStorageService = inject(LocalStorageStorageProvider);
@@ -62,6 +65,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     return !this.isLoading() && this.gameListFilters().length > 0;
   });
   
+  private readonly cachedCompetitions = signal<BasicCompetition[]>([]);
   private readonly hasLoadedAtLeastOnce = signal(false);
   private readonly isCurrentlyLoadingMore = signal(false);
   private readonly isLoadingMoreAvailable = signal(false);
@@ -75,6 +79,8 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadGameRecordData();
     this.loadGameList();
+
+    this.competitionService.getOrderedCompetitionsFromCache().pipe(takeUntil(this.destroy$)).subscribe(competitions => this.cachedCompetitions.set(competitions));
   }
 
   ngOnDestroy(): void {
@@ -153,7 +159,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
   showFilterModal() {
     this.modalService.showFilterGameListModal({
-      availableFilterTypeOptions: getGameListFilterTypeOptions(this.translationService),
+      availableFilterTypeOptions: getGameListFilterTypeOptions(this.translationService).filter(item => ![GameListFilterType.ComeFromBehindWin, GameListFilterType.LossAfterLead, GameListFilterType.LossInInjuryTime, GameListFilterType.WinInInjuryTime, GameListFilterType.AccountAttended, GameListFilterType.AccountStarred].includes(item.id as GameListFilterType)),
       gameListFilterItems: this.gameListFilters(),
       showCurrentLeagueSeasonQuickFilter: true,
     }).pipe(
@@ -185,7 +191,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
   }
 
   triggerNavigateToGame(game: BasicGame): void {
-    navigateToGame(this.router, game);
+    navigateToGameWithoutDetails(this.router, game.id, game.season.id);
   }
 
   private loadGameRecordData() {
@@ -197,7 +203,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     this.isGameRecordLoading.set(true);
     
     this.gameRecordService.getGameRecord({
-      ...this.gameListFilters(),
+      ...convertGameFiltersToGamesRequestParams(this.gameListFilters(), this.cachedCompetitions()),
       status: GameStatus.Finished,
       hasAccountAttended: true,
     }).pipe(
@@ -232,7 +238,7 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
     };
 
     const getGameTableRequest: GetGamesRequest = {
-      ...convertGameFiltersToGamesRequestParams(this.gameListFilters()),
+      ...convertGameFiltersToGamesRequestParams(this.gameListFilters(), this.cachedCompetitions()),
       ...nextPageRequestParams,
     };
 

@@ -26,7 +26,7 @@ export class GameResolver {
       return this.getGameFromCache(seasonId, gameId).pipe(
         switchMap(gameOptional => {
           if (isDefined(gameOptional)) {
-            console.log('resolved via cache');
+            console.log('resolved via cache', gameOptional);
             return of(gameOptional);
           }
           

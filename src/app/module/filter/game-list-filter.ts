@@ -3,6 +3,7 @@ import { GameListFilterItem, GameListFilterType } from "./service";
 import { TranslationService } from "@src/app/module/i18n/translation.service";
 import { GetGamesRequest } from "../game/service";
 import { ensureNotNullish } from "@src/app/util/common";
+import { BasicCompetition } from "@src/app/model/competition";
 
 export function getGameListFilterTypeOptions(translationService: TranslationService): SelectOption[] {
   return [
@@ -33,7 +34,7 @@ export function getPlayerStatsFilterTypeOptions(translationService: TranslationS
   ]
 }
 
-export function convertGameFiltersToGamesRequestParams(filters: GameListFilterItem[]): Partial<GetGamesRequest> {
+export function convertGameFiltersToGamesRequestParams(filters: GameListFilterItem[], competitions: BasicCompetition[]): Partial<GetGamesRequest> {
   const requestPartial: Partial<GetGamesRequest> = {};
 
   for (const filter of filters) {
@@ -54,6 +55,12 @@ export function convertGameFiltersToGamesRequestParams(filters: GameListFilterIt
         break;
       case GameListFilterType.Tendency:
         requestPartial.tendency = (ensureNotNullish(filter.value) as string[]).join(',');
+        break;
+      case GameListFilterType.DomesticGame:
+        requestPartial.competitionId = (competitions.filter(item => item.isDomestic).map(item => `${item.id}`)).join(',');
+        break;
+      case GameListFilterType.InternationalGame:
+        requestPartial.competitionId = (competitions.filter(item => !item.isDomestic).map(item => `${item.id}`)).join(',');
         break;
       case GameListFilterType.AccountAttended:
         requestPartial.hasAccountAttended = ensureNotNullish(filter.value) as boolean;

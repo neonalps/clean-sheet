@@ -19,6 +19,8 @@ import { GameListFilterItem } from "@src/app/module/filter/service";
 import { LocalStorageStorageProvider } from "@src/app/module/storage/local-storage";
 import { TranslationService } from "@src/app/module/i18n/translation.service";
 import { convertGameFiltersToGamesRequestParams, getGameListFilterTypeOptions, hasNonEmptyFilters } from "@src/app/module/filter/game-list-filter";
+import { CompetitionService } from "@src/app/module/competition/service";
+import { BasicCompetition } from "@src/app/model/competition";
 
 @Component({
   selector: 'app-game-table',
@@ -42,6 +44,8 @@ export class GameTableComponent implements OnInit, OnDestroy {
   });
   readonly currentlyShowingText = signal('');
 
+  private readonly cachedCompetitions = signal<BasicCompetition[]>([]);
+
   private readonly games = signal<UserBasicGame[]>([]);
   readonly visibleGames = computed(() => {
     const currentPageValue = this.currentPage();
@@ -53,6 +57,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
     return [...this.games().slice(startElement, startElement + this.pageSize())];
   });
 
+  private readonly competitionService = inject(CompetitionService);
   private readonly gameService = inject(GameService);
   private readonly localStorageService = inject(LocalStorageStorageProvider);
   private readonly modalService = inject(ModalService);
@@ -63,6 +68,8 @@ export class GameTableComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
       this.loadTable();
+
+      this.competitionService.getOrderedCompetitionsFromCache().pipe(takeUntil(this.destroy$)).subscribe(competitions => this.cachedCompetitions.set(competitions));
   }
 
   ngOnDestroy(): void {
@@ -173,7 +180,7 @@ export class GameTableComponent implements OnInit, OnDestroy {
      };
 
     const getGameTableRequest: GetGamesRequest = {
-      ...convertGameFiltersToGamesRequestParams(this.gameListFilters()),
+      ...convertGameFiltersToGamesRequestParams(this.gameListFilters(), this.cachedCompetitions()),
       ...nextPageRequestParams,
     };
 
