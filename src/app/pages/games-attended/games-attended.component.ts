@@ -18,7 +18,6 @@ import { ModalService } from '@src/app/module/modal/service';
 import { convertGameFiltersToGamesRequestParams, getGameListFilterTypeOptions, hasNonEmptyFilters } from '@src/app/module/filter/game-list-filter';
 import { ensureNotNullish, isDefined } from '@src/app/util/common';
 import { FilterGameListPayload } from '@src/app/component/modal-game-list-filter/modal-game-list-filter.component';
-import { LocalStorageStorageProvider } from '@src/app/module/storage/local-storage';
 import { Nullish } from '@src/app/util/types';
 import { GamePlayedFilterOptions } from '@src/app/model/game-played';
 import { GameService, GetGamesRequest } from '@src/app/module/game/service';
@@ -32,12 +31,9 @@ import { BasicCompetition } from '@src/app/model/competition';
 })
 export class GamesAttendedComponent implements OnInit, OnDestroy {
 
-  private static readonly STORAGE_KEY_GAMES_ATTENDED_FILTER = 'filterGamesAttended';
-
   private readonly competitionService = inject(CompetitionService);
   private readonly gameService = inject(GameService);
   private readonly gameRecordService = inject(GameRecordService);
-  private readonly localStorageService = inject(LocalStorageStorageProvider);
   private readonly modalService = inject(ModalService);
   private readonly router = inject(Router);
   private readonly translationService = inject(TranslationService);
@@ -125,7 +121,6 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
   resetFilters(): void {
     this.gameListFilters.set([]);
-    this.localStorageService.remove(GamesAttendedComponent.STORAGE_KEY_GAMES_ATTENDED_FILTER);
     
     this.resetPagination();
     this.loadGameRecordData();
@@ -148,7 +143,6 @@ export class GamesAttendedComponent implements OnInit, OnDestroy {
 
     if (hasNonEmptyFilters(updatedFilters)) {
       this.gameListFilters.set(updatedFilters);
-      this.localStorageService.set(GamesAttendedComponent.STORAGE_KEY_GAMES_ATTENDED_FILTER, updatedFilters);
       this.currentlyShowingText.set(this.translationService.translate('list.currentlyActiveFilters', { plural: updatedFilters.length }));
     }
 
