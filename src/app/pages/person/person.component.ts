@@ -9,7 +9,6 @@ import { combineLatest, filter, map, Subject, switchMap, takeUntil } from 'rxjs'
 import { PlayerIconComponent } from "@src/app/component/player-icon/player-icon.component";
 import { getAge } from '@src/app/util/date';
 import { I18nPipe } from '@src/app/module/i18n/i18n.pipe';
-import { COLOR_LIGHT } from '@src/styles/constants';
 import { getUiPlayerStats } from '@src/app/module/stats/util';
 import { StatsGoalsAgainstClubsComponent } from "@src/app/component/stats-goals-against-clubs/stats-goals-against-clubs.component";
 import { StatsPlayerStatsComponent } from "@src/app/component/stats-player-stats/stats-player-stats.component";
