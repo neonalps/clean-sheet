@@ -86,7 +86,6 @@ export class PersonComponent implements OnDestroy {
   readonly performance = signal<UiPlayerStats | null>(null);
 
   readonly isLoading = signal(true);
-  readonly colorLight = COLOR_LIGHT;
   readonly playerTotalStatsRows = signal<Array<UiStatsItem[]>>([]);
   readonly opponentTotalStatsRows = signal<Array<UiStatsItem[]>>([]);
   readonly playerCompetitionStats = signal<CompetitionStats[]>([]);
