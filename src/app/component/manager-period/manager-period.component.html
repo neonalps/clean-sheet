@@ -1,21 +1,34 @@
 @let periodValue = period();
 @let managerPersonValue = managerPerson();
 <div class="bg-color-dark-grey-darker hover:bg-color-dark-grey-mid transition-bg-color p-2 rounded-lg pointer">
-    <div class="flex align-items-center mt-3 mb-8" *ngIf="managerPersonValue">
+    @if (managerPersonValue) {
+        <div class="flex align-items-center mt-3 mb-8">
+            <div class="flex-grow">
+                <app-person-card [person]="managerPersonValue" [showNationalities]="true" [textSize]="'text-lg'" [iconContainerWidth]="'width-3rem'" [iconMargin]="'mr-3'" />
+            </div>
+            @if (periodValue.interim) {
+                <div>
+                    <div class="text-xs uppercase rounded-lg border-1 border-solid border-info-darker-20 px-2 py-1">{{ 'managerPeriod.interim' | $t }}</div>
+                </div>
+            }
+        </div>
+    }
+    <div class="flex justify-content-between">
         <div class="flex-grow">
-            <app-person-card [person]="managerPersonValue" [showNationalities]="true" [textSize]="'text-lg'" [iconContainerWidth]="'width-3rem'" [iconMargin]="'mr-3'" />
+            <div class="text-sm text-light-grey">
+                <div>
+                    <div class="section-title">{{ 'section.duration' | $t }}</div>
+                </div>
+                <div class="ml-2">
+                    {{ durationText() }} ({{ durationDaysText() }})
+                </div>
+            </div>
         </div>
-        <div *ngIf="periodValue.interim">
-            <div class="text-xs uppercase rounded-lg border-1 border-solid border-info-darker-20 px-2 py-1">{{ 'managerPeriod.interim' | $t }}</div>
-        </div>
-    </div>
-    <div class="text-sm text-light-grey">
-        <div>
-            <div class="section-title">{{ 'section.duration' | $t }}</div>
-        </div>
-        <div class="ml-2">
-            {{ durationText() }} ({{ durationDaysText() }})
-        </div>
+        @if (!managerPersonValue && periodValue.interim) {
+            <div>
+                <div class="text-xs uppercase rounded-lg border-1 border-solid border-info-darker-20 px-2 py-1">{{ 'managerPeriod.interim' | $t }}</div>
+            </div>
+        }
     </div>
     <div class="mt-8">
         <div class="section-title">{{ 'section.record' | $t }}</div>
@@ -23,14 +36,16 @@
     <div>
         <app-game-record-summary [recordSummary]="periodValue.summary" [showExtendedSummary]="true" (tendencySelected)="itemClicked($event)" />
     </div>
-    <div *ngIf="periodValue.titles.length > 0" class="mt-10">
-        <div class="section-title">{{ 'section.titles' | $t }}</div>
-        <div class="flex align-items-center">
-            @for (seasonTitle of periodValue.titles; track seasonTitle.id) {
-                <div class="hover:bg-color-dark-grey-darker px-2 py-1 rounded-lg pointer">
-                    <app-season-title-small [item]="seasonTitle" />
-                </div>
-            }
+    @if (periodValue.titles.length > 0) {
+        <div class="mt-10">
+            <div class="section-title">{{ 'section.titles' | $t }}</div>
+            <div class="flex align-items-center">
+                @for (seasonTitle of periodValue.titles; track seasonTitle.id) {
+                    <div class="hover:bg-color-dark-grey-darker px-2 py-1 rounded-lg pointer">
+                        <app-season-title-small [item]="seasonTitle" />
+                    </div>
+                }
+            </div>
         </div>
-    </div>
+    }
 </div>
