@@ -90,7 +90,7 @@
                 <div>
                     @for (period of managerPeriods(); track period.id) {
                         <div class="mb-4 last:mb-0 pb-2 border-b-solid border-b-1 border-b-light last:border-none">
-                            <app-manager-period [period]="period" />
+                            <app-manager-period [period]="period" (filterOptionsSelected)="onFilterOptionsSelected($event)" />
                         </div>
                     }
                 </div>
