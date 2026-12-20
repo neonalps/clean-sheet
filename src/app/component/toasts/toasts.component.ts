@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Toast, ToastService } from '@src/app/module/toast/service';
 import { Subject, takeUntil } from 'rxjs';
@@ -6,7 +5,7 @@ import { ToastComponent } from '@src/app/component/toast/toast.component';
 
 @Component({
   selector: 'app-toasts',
-  imports: [CommonModule, ToastComponent],
+  imports: [ToastComponent],
   templateUrl: './toasts.component.html'
 })
 export class ToastsComponent implements OnInit, OnDestroy {

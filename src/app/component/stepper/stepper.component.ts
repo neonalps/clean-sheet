@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { AfterContentInit, Component, contentChildren, effect, ElementRef, input, viewChild } from '@angular/core';
 import { StepperItemComponent } from '@src/app/component/stepper-item/stepper-item.component';
 
@@ -13,7 +13,7 @@ export type StepConfig = {
 
 @Component({
   selector: 'app-stepper',
-  imports: [CommonModule],
+  imports: [NgClass],
   templateUrl: './stepper.component.html'
 })
 export class StepperComponent implements AfterContentInit {

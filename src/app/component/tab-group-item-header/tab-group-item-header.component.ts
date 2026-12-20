@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 import { UiIconComponent } from '@src/app/component/ui-icon/icon.component';
 import { UiIconDescriptor } from '@src/app/model/icon';
@@ -19,7 +19,7 @@ export type TabItemInfo = {
 
 @Component({
   selector: 'app-tab-group-item-header',
-  imports: [CommonModule, UiIconComponent],
+  imports: [UiIconComponent, NgClass],
   templateUrl: './tab-group-item-header.component.html',
   styleUrl: './tab-group-item-header.component.css'
 })

@@ -1,10 +1,9 @@
-import { CommonModule } from '@angular/common';
 import { Component, input, signal } from '@angular/core';
 import { UiIconDescriptor } from '@src/app/model/icon';
 
 @Component({
   selector: 'app-tab-item',
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './tab-item.component.html',
   styleUrl: './tab-item.component.css'
 })
